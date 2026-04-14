@@ -21,10 +21,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { GoogleGenAI, Type } from "@google/genai";
-
-// Initialize Gemini
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+// AI analysis removed - using mock data for UI demonstration
 
 interface PatientProfile {
   age: string;
@@ -107,88 +104,28 @@ export default function App() {
     setAnalysisResult(null);
     setLoadingStatus("Reading your document...");
 
-    try {
-      // Prepare content for Gemini
-      let contentPart;
-      if (file.type.startsWith('image/')) {
-        const base64 = await fileToBase64(file);
-        contentPart = {
-          inlineData: {
-            mimeType: file.type,
-            data: base64.split(',')[1]
-          }
-        };
-      } else {
-        const text = await file.text();
-        contentPart = { text };
-      }
+    await new Promise(res => setTimeout(res, 1500));
+    setLoadingStatus("Checking your medications and allergies...");
+    await new Promise(res => setTimeout(res, 1500));
 
-      setLoadingStatus("Checking your medications and allergies...");
-      
-      const prompt = `
-        You are a medical document intelligence assistant for patients. 
-        Analyze the provided medical document and provide a response in JSON format.
-        
-        Patient Context:
-        Age: ${profile.age}
-        Gender: ${profile.gender}
-        Diagnoses: ${profile.diagnoses.join(', ')}
-        Current Medications: ${profile.medications.join(', ')}
-        Allergies: ${profile.allergies.join(', ')}
-        Past Surgeries: ${profile.surgeries.join(', ')}
-
-        Requirements:
-        1. Identify the document type (e.g., Prescription, Lab Report, Discharge Summary).
-        2. Provide a "Plain Language Summary" that an elderly person can understand. Avoid jargon.
-        3. Provide "What This Means For You" - personalized advice based on the patient's profile.
-        4. Detect any drug interactions between the document and current medications.
-        5. Detect any ALLERGY WARNINGS if the document mentions substances the patient is allergic to.
-        6. Provide a "For Your Doctor" section with technical details.
-        7. Provide confidence scores (0-100) for the summary and interaction detection.
-
-        JSON Schema:
-        {
-          "docType": string,
-          "summary": string,
-          "personalizedMeaning": string,
-          "drugInteractions": string[],
-          "allergyWarnings": string[],
-          "technicalDetails": string,
-          "confidenceScores": {
-            "summary": number,
-            "interactions": number
-          }
-        }
-      `;
-
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: [
-          { parts: [contentPart, { text: prompt }] }
-        ],
-        config: {
-          responseMimeType: "application/json",
-        }
-      });
-
-      const result = JSON.parse(response.text || '{}');
-      setAnalysisResult(result);
-    } catch (error) {
-      console.error("Analysis failed:", error);
-      alert("Something went wrong during analysis. Please try again.");
-    } finally {
-      setIsAnalyzing(false);
-    }
-  };
-
-  const fileToBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = error => reject(error);
+    setAnalysisResult({
+      docType: "Prescription",
+      summary: "This is a prescription for Amoxicillin 500mg, an antibiotic. You need to take one capsule three times a day for 7 days. Make sure to finish the full course even if you feel better.",
+      personalizedMeaning: "Based on your profile, this antibiotic has been prescribed to treat a bacterial infection. Take it with food to avoid an upset stomach. Do not skip doses.",
+      drugInteractions: profile.medications.length > 0
+        ? [`Possible interaction between ${profile.medications[0]} and Amoxicillin — consult your doctor before starting.`]
+        : [],
+      allergyWarnings: profile.allergies.some(a => a.toLowerCase().includes('penicillin'))
+        ? ["WARNING: Amoxicillin is a penicillin-type antibiotic and you have listed a penicillin allergy. Do NOT take this medication — contact your doctor immediately."]
+        : [],
+      technicalDetails: "Amoxicillin 500mg TID x7d. Beta-lactam antibiotic. CYP450 interactions minimal. Renal dose adjustment if CrCl <30 mL/min. Contraindicated in penicillin hypersensitivity.",
+      confidenceScores: { summary: 94, interactions: 87 }
     });
+
+    setIsAnalyzing(false);
   };
+
+
 
   return (
     <div className="min-h-screen bg-[#FDFCFB] text-[#1A1A1A] font-sans text-[18px] selection:bg-[#0D7377]/20">
